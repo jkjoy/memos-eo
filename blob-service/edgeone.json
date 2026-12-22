@@ -1,0 +1,4 @@
+{
+  "installCommand": "npm ci --ignore-scripts",
+  "outputDirectory": "public"
+}

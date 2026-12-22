@@ -31,6 +31,7 @@ func NewTestingStore(ctx context.Context, t *testing.T) *store.Store {
 	}
 
 	store := store.New(dbDriver, profile)
+	t.Cleanup(func() { _ = store.Close() })
 	if err := store.Migrate(ctx); err != nil {
 		t.Fatalf("failed to migrate db: %v", err)
 	}

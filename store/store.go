@@ -46,6 +46,9 @@ func New(driver Driver, profile *profile.Profile) *Store {
 		OnEviction:      nil,
 	}
 
+	if profile != nil && profile.Serverless {
+		cacheConfig.DefaultTTL = -time.Second
+	}
 	store := &Store{
 		driver:               driver,
 		profile:              profile,

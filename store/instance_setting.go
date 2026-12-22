@@ -318,6 +318,15 @@ func (s *Store) GetInstanceStorageSetting(ctx context.Context) (*storepb.Instanc
 		instanceStorageSetting = proto.CloneOf(stored)
 	}
 	NormalizeInstanceStorageSetting(instanceStorageSetting)
+	blob, _ := s.driver.(LocalBlobStorage)
+	if s.profile != nil && s.profile.Serverless && stored == nil && (blob == nil || !blob.LocalBlobEnabled()) {
+		database := builtinStorage(storepb.StorageType_STORAGE_TYPE_DATABASE)
+		if FindStorage(instanceStorageSetting, database.Id) == nil {
+			instanceStorageSetting.Storages = append(instanceStorageSetting.Storages, database)
+		}
+		instanceStorageSetting.DefaultStorageId = database.Id
+		NormalizeInstanceStorageSetting(instanceStorageSetting)
+	}
 	if instanceStorageSetting.StorageType == storepb.InstanceStorageSetting_STORAGE_TYPE_UNSPECIFIED {
 		instanceStorageSetting.StorageType = defaultInstanceStorageType
 	}

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -12,6 +13,12 @@ import (
 	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/provider/storage"
 )
+
+// LocalBlobStorage replaces the filesystem in a serverless deployment.
+type LocalBlobStorage interface {
+	LocalBlobEnabled() bool
+	SaveLocalBlob(context.Context, io.Reader) (string, error)
+}
 
 type Attachment struct {
 	// ID is the system generated unique identifier for the attachment.

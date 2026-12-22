@@ -1,3 +1,5 @@
+**memos-eo · EdgeOne Makers + PostgreSQL** — [中文部署、验证和兼容性说明](./MAKERS.md)。下方为上游 Memos 说明，原版 Docker 镜像不包含本项目的云函数入口。
+
 > ✨ Featured sponsor: [CodeRabbit — Industry-leading AI code reviews](https://coderabbit.link/usememos).
 
 <h1 id="memos">

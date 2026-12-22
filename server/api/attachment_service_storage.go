@@ -81,6 +81,20 @@ func saveAttachmentContent(
 	}
 
 	if defaultStorage.Type == storepb.StorageType_STORAGE_TYPE_LOCAL {
+		if profile.Serverless {
+			blob, ok := stores.GetDriver().(store.LocalBlobStorage)
+			if !ok || !blob.LocalBlobEnabled() {
+				return errors.New("local storage requires Makers Blob; configure Blob or select database or S3")
+			}
+			ref, err := blob.SaveLocalBlob(ctx, content)
+			if err != nil {
+				return errors.Wrap(err, "failed to upload to Makers Blob")
+			}
+			// Resolve via the authenticated database file route, never the OS filesystem.
+			create.Reference, create.Blob = ref, nil
+			create.StorageType = storepb.AttachmentStorageType_ATTACHMENT_STORAGE_TYPE_UNSPECIFIED
+			return nil
+		}
 		filepathTemplate := "assets/{timestamp}_{uuid}_{filename}"
 		if instanceStorageSetting.FilepathTemplate != "" {
 			filepathTemplate = instanceStorageSetting.FilepathTemplate

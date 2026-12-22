@@ -14,6 +14,8 @@ import (
 
 // Profile is the configuration to start main server.
 type Profile struct {
+	// Serverless disables process-local state that cannot be shared between replicas.
+	Serverless bool
 	// Demo indicates if the server is in demo mode
 	Demo bool
 	// Addr is the binding address for server

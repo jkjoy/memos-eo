@@ -17,6 +17,47 @@ import (
 	"github.com/usememos/memos/store"
 )
 
+type testBlobDriver struct {
+	store.Driver
+	enabled bool
+	writes  int
+}
+
+func (d *testBlobDriver) Close() error           { return nil }
+func (d *testBlobDriver) LocalBlobEnabled() bool { return d.enabled }
+func (d *testBlobDriver) SaveLocalBlob(_ context.Context, r io.Reader) (string, error) {
+	d.writes++
+	_, err := io.Copy(io.Discard, r)
+	return "makers-blob:test", err
+}
+
+func TestServerlessLocalAndDatabaseStaySeparate(t *testing.T) {
+	p := &profile.Profile{Serverless: true, Data: t.TempDir()}
+	d := &testBlobDriver{enabled: true}
+	s := store.New(d, p)
+	defer s.Close()
+	setting := &storepb.InstanceStorageSetting{DefaultStorageId: "local", Storages: []*storepb.Storage{
+		{Id: "local", Type: storepb.StorageType_STORAGE_TYPE_LOCAL},
+		{Id: "database", Type: storepb.StorageType_STORAGE_TYPE_DATABASE},
+	}}
+	local := &store.Attachment{}
+	require.NoError(t, saveAttachmentContent(t.Context(), p, s, local, setting, strings.NewReader("one")))
+	require.Equal(t, "makers-blob:test", local.Reference)
+	require.Empty(t, local.Blob)
+	setting.DefaultStorageId = "database"
+	inline := &store.Attachment{}
+	require.NoError(t, saveAttachmentContent(t.Context(), p, s, inline, setting, strings.NewReader("two")))
+	require.Equal(t, []byte("two"), inline.Blob)
+	require.Empty(t, inline.Reference)
+	d.enabled = false
+	setting.DefaultStorageId = "local"
+	require.ErrorContains(t, saveAttachmentContent(t.Context(), p, s, &store.Attachment{}, setting, strings.NewReader("three")), "Makers Blob")
+	require.Equal(t, 1, d.writes)
+	entries, err := os.ReadDir(p.Data)
+	require.NoError(t, err)
+	require.Empty(t, entries)
+}
+
 func TestConvertAttachmentFromStoreHidesManagedStorageReference(t *testing.T) {
 	s3Attachment := &store.Attachment{
 		UID:         "s3-image",

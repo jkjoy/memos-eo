@@ -1,4 +1,6 @@
 # Generated output
+/.eo-test/
+/.edgeone/
 /build/
 /bin/
 /tmp/

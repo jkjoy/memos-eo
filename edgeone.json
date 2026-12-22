@@ -1,0 +1,6 @@
+{
+  "installCommand": "npm ci --ignore-scripts --prefix blob-service && cd web && pnpm install --frozen-lockfile --registry=https://registry.npmjs.org",
+  "buildCommand": "cd web && pnpm release",
+  "outputDirectory": "server/frontend/dist",
+  "integrations": { "postgres": { "migrations": "db/migrations" } }
+}
