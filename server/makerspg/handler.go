@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/usememos/memos/internal/profile"
+	"github.com/usememos/memos/proto/gen/api/apiconnect"
 	"github.com/usememos/memos/server"
 	"github.com/usememos/memos/server/frontend"
 	"github.com/usememos/memos/store"
@@ -33,7 +34,9 @@ func New(endpoint, key, instanceURL, blobEndpoint, token string) (http.Handler, 
 		return nil, err
 	}
 	h := &handler{remote: remote, instanceURL: instanceURL}
-	if blobEndpoint != "" || token != "" {
+	if blobEndpoint == "" && token == "" {
+		h.objects = integratedStore(remote.key)
+	} else {
 		h.objects, err = newBlobStore(blobEndpoint, token)
 		if err != nil {
 			return nil, err
@@ -41,8 +44,8 @@ func New(endpoint, key, instanceURL, blobEndpoint, token string) (http.Handler, 
 	}
 	static := frontend.NewFrontendService(nil, nil).Handler(h)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" && r.Method == http.MethodGet && r.Header.Get("X-Memos-Blob-Check") != "" && h.objects == nil {
-			integratedStore(h.remote.key).checkBlob(w, r, originFor(r, h.instanceURL))
+		if r.URL.Path == "/healthz" && r.Method == http.MethodGet && r.Header.Get("X-Memos-Blob-Check") != "" && h.objects.signingKey != nil {
+			h.objects.checkBlob(w, r, originFor(r, h.instanceURL))
 			return
 		}
 		switch r.URL.Path {
@@ -67,8 +70,8 @@ func (h *handler) reset() {
 func (h *handler) sync(ctx context.Context) error {
 	if h.app != nil {
 		// Late background work cannot be applied over a newer remote revision.
-		var dirty bool
-		if err := h.local.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM eo_dirty)").Scan(&dirty); err != nil {
+		dirty, err := h.local.dirty(ctx)
+		if err != nil {
 			return err
 		}
 		if dirty {
@@ -95,11 +98,7 @@ func (h *handler) sync(ctx context.Context) error {
 		return err
 	}
 	driver.GetDB().SetMaxOpenConns(1)
-	objects := h.objects
-	if origin, ok := ctx.Value(blobOriginKey{}).(blobOrigin); objects == nil && ok && origin.host != "" {
-		objects = integratedStore(h.remote.key)
-	}
-	st := store.New(files{driver, objects}, p)
+	st := store.New(files{driver, h.objects}, p)
 	defer func() {
 		if h.app == nil {
 			_ = st.Close()
@@ -158,6 +157,14 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		h.app.ServeHTTP(b, r)
 		if b.status >= 500 {
+			// A Blob failure can leave an upload waiting for the same chunk.
+			// Shutdown deletes every session, including unrelated uploads.
+			// Never reuse a projection with uncommitted changes.
+			if r.URL.Path == apiconnect.AttachmentServiceUploadAttachmentProcedure ||
+				r.URL.Path == "/api/attachments:upload" || strings.HasPrefix(r.URL.Path, "/file/attachments/") {
+				dirty, checkErr := h.local.dirty(ctx)
+				valid = checkErr == nil && !dirty
+			}
 			err = errors.New("Memos request failed")
 		} else {
 			err = h.local.commit(ctx, h.remote)

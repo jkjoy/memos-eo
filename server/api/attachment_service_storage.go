@@ -65,6 +65,8 @@ func (r *attachmentContextReader) Read(p []byte) (int, error) {
 	return r.reader.Read(p)
 }
 
+var errLocalBlobUnavailable = errors.New("local storage requires Makers Blob. Check the EdgeOne domain binding and eo-pages-host header")
+
 // saveAttachmentContent writes content to the default storage and records
 // where it went on create. Database storage keeps the bytes on create.Blob.
 func saveAttachmentContent(
@@ -82,9 +84,9 @@ func saveAttachmentContent(
 
 	if defaultStorage.Type == storepb.StorageType_STORAGE_TYPE_LOCAL {
 		if profile.Serverless {
-			blob, ok := stores.GetDriver().(store.LocalBlobStorage)
-			if !ok || !blob.LocalBlobEnabled() {
-				return errors.New("local storage requires Makers Blob; configure Blob or select database or S3")
+			blob := stores.LocalBlobStorage(ctx)
+			if blob == nil {
+				return errLocalBlobUnavailable
 			}
 			ref, err := blob.SaveLocalBlob(ctx, content)
 			if err != nil {

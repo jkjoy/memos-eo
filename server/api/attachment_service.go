@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"mime"
@@ -260,6 +261,9 @@ func (s *APIService) processAndStoreContent(ctx context.Context, create *store.A
 		return status.Errorf(codes.Internal, "failed to rewind attachment content: %v", err)
 	}
 	if err := saveAttachmentContent(ctx, s.Profile, s.Store, create, instanceStorageSetting, content); err != nil {
+		if errors.Is(err, errLocalBlobUnavailable) {
+			return status.Error(codes.FailedPrecondition, err.Error())
+		}
 		return status.Errorf(codes.Internal, "failed to save attachment blob: %v", err)
 	}
 	return nil

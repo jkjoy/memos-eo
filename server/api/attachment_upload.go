@@ -12,6 +12,7 @@ import (
 
 	"github.com/usememos/memos/internal/ratelimit"
 	apipb "github.com/usememos/memos/proto/gen/api"
+	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/store"
 )
 
@@ -161,6 +162,17 @@ func (s *APIService) startAttachmentUpload(ctx context.Context, request *apipb.U
 	state := attachmentUploadState{metadata: metadata, uid: create.UID}
 	if replaced != nil {
 		state.uid, state.replace = replaced.UID, true
+	}
+	// Refuse an unconfigured local target before accepting chunks. Storage
+	// selection and availability are checked again at finalization.
+	if s.Profile.Serverless && s.Store.LocalBlobStorage(ctx) == nil {
+		setting, err := s.Store.GetInstanceStorageSetting(ctx)
+		if err != nil {
+			return "", nil, status.Errorf(codes.Internal, "failed to get storage setting: %v", err)
+		}
+		if store.GetDefaultStorage(setting).GetType() == storepb.StorageType_STORAGE_TYPE_LOCAL {
+			return "", nil, status.Error(codes.FailedPrecondition, errLocalBlobUnavailable.Error())
+		}
 	}
 	return s.attachmentUploads.create(s.Profile.Data, attachmentUploadTempPrefix, ownerID, spec.TotalSize, state)
 }

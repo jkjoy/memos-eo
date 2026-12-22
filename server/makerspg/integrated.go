@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -23,15 +25,27 @@ type blobOrigin struct {
 }
 
 var presetHost = regexp.MustCompile(`^[a-z0-9-]+\.edgeone\.(run|cool|site)$`)
+var siteHost = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
+// Makers supplies the external domain in eo-pages-host. It is only a
+// candidate until the matching Node function proves it holds the binding.
 func originFor(r *http.Request, instance string) blobOrigin {
-	host := strings.ToLower(r.Header.Get("eo-pages-host"))
-	if host == "" {
-		host = strings.ToLower(r.Host)
+	edge := r.Header.Values("eo-pages-host")
+	host := r.Host
+	if len(edge) > 1 {
+		return blobOrigin{}
 	}
-	if !presetHost.MatchString(host) {
-		u, err := url.Parse(instance)
-		if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || !strings.EqualFold(u.Hostname(), host) {
+	if len(edge) == 1 {
+		host = edge[0]
+	}
+	host = strings.ToLower(strings.TrimSuffix(host, ":443"))
+	if len(host) > 253 || !siteHost.MatchString(host) {
+		return blobOrigin{}
+	}
+	// A raw Host header alone cannot opt a new domain into discovery.
+	if len(edge) == 0 && !presetHost.MatchString(host) {
+		u, err := url.Parse(strings.TrimSpace(instance))
+		if err != nil || u.Scheme != "https" || u.User != nil || (u.Port() != "" && u.Port() != "443") || !strings.EqualFold(u.Hostname(), host) {
 			return blobOrigin{}
 		}
 	}
@@ -53,7 +67,54 @@ func mac(key []byte, message string) []byte {
 }
 
 func integratedStore(secret string) *blobStore {
-	return &blobStore{signingKey: mac([]byte(secret), "memos-eo/blob/v1"), client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	dial := transport.DialContext
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(address)
+		if err != nil || port != "443" {
+			return nil, errBlobOrigin
+		}
+		ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if err != nil || len(ips) == 0 {
+			return nil, errors.New("Blob origin lookup failed")
+		}
+		// Dial only checked IPs through the platform dialer. TLS still
+		// verifies the hostname from the request URL.
+		for _, ip := range ips {
+			if !publicBlobIP(ip) {
+				return nil, errBlobOrigin
+			}
+		}
+		for _, ip := range ips {
+			conn, err := dial(ctx, network, net.JoinHostPort(ip.String(), port))
+			if err == nil {
+				return conn, nil
+			}
+		}
+		return nil, errors.New("Blob origin unavailable")
+	}
+	return &blobStore{
+		signingKey: mac([]byte(secret), "memos-eo/blob/v1"),
+		client: &http.Client{
+			Transport:     transport,
+			Timeout:       30 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
+}
+
+func publicBlobIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.Zone() != "" {
+		return false
+	}
+	if ip.Is6() {
+		return netip.MustParsePrefix("2000::/3").Contains(ip)
+	}
+	return !netip.MustParsePrefix("0.0.0.0/8").Contains(ip) &&
+		!netip.MustParsePrefix("100.64.0.0/10").Contains(ip) &&
+		!netip.MustParsePrefix("240.0.0.0/4").Contains(ip)
 }
 
 // checkBlob is an opt-in deployment check. Only a time-limited service signature
@@ -102,7 +163,7 @@ func (b *blobStore) sign(r *http.Request, key string) string {
 	return suffix
 }
 
-// Confirm that the target is this project's Node runtime before sending private bytes.
+// Confirm the Node runtime before sending private bytes or an object digest.
 func (b *blobStore) verifyOrigin(ctx context.Context, endpoint string) error {
 	var challenge [32]byte
 	rand.Read(challenge[:])

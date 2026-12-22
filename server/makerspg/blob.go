@@ -83,10 +83,10 @@ func (b *blobStore) request(ctx context.Context, method, key string, data []byte
 	if b.signingKey != nil {
 		origin, ok := ctx.Value(blobOriginKey{}).(blobOrigin)
 		if !ok || origin.host == "" {
-			return nil, errors.New("no trusted Makers Blob origin")
+			return nil, errBlobOrigin
 		}
 		endpoint = "https://" + origin.host + "/objects/"
-		if method == http.MethodPut {
+		if method == http.MethodPut || !presetHost.MatchString(origin.host) {
 			if err := b.verifyOrigin(ctx, endpoint); err != nil {
 				return nil, err
 			}

@@ -28,10 +28,10 @@ test("integrated Blob authenticates the origin, method, key and timestamp", asyn
   const now = Math.floor(Date.now() / 1000);
   const sign = (verb, ts) => createHmac("sha256", sk).update([verb, "example.test", key, ts, nonce].join("\n")).digest("hex");
   let stored;
-  const run = (method, signed = method, ts = now) => {
+  const run = (method, signed = method, ts = now, host = "example.test") => {
     const c = context(method, method === "PUT" ? bytes : undefined);
     c.request = new Request(`http://localhost:9000/objects/${key}`, c.request);
-    c.request.headers.set("eo-pages-host", "example.test");
+    c.request.headers.set("eo-pages-host", host);
     if (method === "PUT") Object.defineProperty(c.request, "body", {get: () => Buffer.from(bytes)});
     c.env = { MY_PG_SECRET_KEY: secret };
     c.request.headers.set("x-memos-nonce", nonce);
@@ -39,6 +39,8 @@ test("integrated Blob authenticates the origin, method, key and timestamp", asyn
     c.request.headers.set("x-memos-signature", sign(signed, ts));
     return handleIntegrated(c, () => ({ set: (_, b) => {stored=b;}, get: () => stored }));
   };
+  assert.equal((await run("POST", "POST", now, "other.example.test")).status, 401);
+  assert.equal(await (await run("POST", "POST", now, "EXAMPLE.TEST:443")).text(), sign("proof", now));
   assert.equal((await run("GET", "PUT")).status, 401);
   assert.equal((await run("GET", "GET", now - 120)).status, 401);
   assert.equal((await run("DELETE")).status, 405);

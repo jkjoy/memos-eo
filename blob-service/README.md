@@ -2,7 +2,7 @@
 
 默认只部署一个项目。在 Memos 后台选择「本地文件系统」，Node 云函数将通过 `@edgeone/pages-blob` 强一致模式访问 `memos-attachments`。首次使用由平台自动创建。保留原始 `/file/attachments/*` 文件权限校验和 Go 业务服务。`/objects/*` 只接收服务端短时签名的请求，不是公开图床，必须禁用 CDN 缓存。集成模式不支持直接删除；备份时保留 Blob 和 PostgreSQL 数据。
 
-项目打包时包含 `cloud-functions/objects/[key].js` 与 `blob-service/src`，自动安装 SDK。Go 和 Node 使用绑定提供的服务端私钥派生签名密钥，不传输私钥。内置域名直接工作；使用自定义域名请配置 `MEMOS_INSTANCE_URL`。本地只运行 Go 不会自动启动 Node 运行时。
+项目打包时包含 `cloud-functions/objects/[key].js` 与 `blob-service/src`，自动安装 SDK。Go 和 Node 使用绑定提供的服务端私钥派生签名密钥，不传输私钥。内置域名和多个已绑定的自定义域名都支持自动识别，无需为 Blob 设置 `MEMOS_INSTANCE_URL`。Go 通过 `eo-pages-host` 获取当前域名，访问自定义域名时会先向 `/objects/{随机值}` 发送签名 POST，验证同项目 Node 函数的响应，再发送文件或请求对象。各域名都需要允许该路由的 POST、PUT、GET。本地只运行 Go 不会自动启动 Node 运行时。
 
 ## 旧式独立附件服务（新部署无需操作）
 

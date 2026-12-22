@@ -23,8 +23,8 @@ type testBlobDriver struct {
 	writes  int
 }
 
-func (d *testBlobDriver) Close() error           { return nil }
-func (d *testBlobDriver) LocalBlobEnabled() bool { return d.enabled }
+func (d *testBlobDriver) Close() error                          { return nil }
+func (d *testBlobDriver) LocalBlobEnabled(context.Context) bool { return d.enabled }
 func (d *testBlobDriver) SaveLocalBlob(_ context.Context, r io.Reader) (string, error) {
 	d.writes++
 	_, err := io.Copy(io.Discard, r)

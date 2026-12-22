@@ -17,15 +17,25 @@
 | `MY_PG_URL` | 绑定自动注入的 HTTPS Data API 地址，非 `postgres://`。 |
 | `MY_PG_SECRET_KEY` | 自动注入的 `sk_` 服务端私钥。只从 Go 服务端访问 Data API，不向前端传递。 |
 | `MY_PG_PUBLISHABLE_KEY` | 平台同时注入，Memos 不用它访问私有数据。检测到任一绑定变量即优先使用托管模式；缺失 URL 或私钥会拒绝启动。 |
-| `MEMOS_INSTANCE_URL` | 预设域名无需设置。自定义域名使用同项目 Blob 时设置为对应 HTTPS 站点地址。按上游逻辑，首次初始化时设置此值可能默认公开实例；请确认访问策略。 |
+| `MEMOS_INSTANCE_URL` | 可选，指定一个站点主地址，例如 `https://notes.example.com`。同项目 Blob 自动识别 EdgeOne 传入的访问域名，多个域名无需填列表。首次初始化时设置此值可能默认公开实例，请确认访问策略。 |
 | `MEMOS_BLOB_ENDPOINT`、`MEMOS_BLOB_TOKEN` | 同项目模式请留空。仅兼容有既存数据的独立附件服务，成对设置会优先使用旧服务。 |
 | `MEMOS_DSN` 或 `DATABASE_URL` | 仅完全没有 `MY_PG_*` 绑定时用于保留的原生 PostgreSQL 直连模式（前者优先，建议 TLS verify-full）。该模式启动时执行上游原生迁移，不使用托管库表结构。 |
 
 ## 后台存储选择
 
-- **本地文件系统**：在 Makers 托管模式中映射到 [同项目 EdgeOne Blob](blob-service/README.md)。内置域名自动识别，SDK 首次使用即创建存储，不需要另建项目、填写桶名或配置 Blob 密钥。文件按内容摘要寻址，不使用磁盘路径模板。明确选择本地但 Blob 不可用时上传会报错，不会写临时盘或静默占用数据库。
+- **本地文件系统**：在 Makers 托管模式中映射到 [同项目 EdgeOne Blob](blob-service/README.md)。内置域名和已绑定的自定义域名自动识别，SDK 首次使用即创建存储，不需要另建项目、填写桶名或配置 Blob 密钥。文件按内容摘要寻址，不使用磁盘路径模板。明确选择本地但 Blob 不可用时上传会报错，不会写临时盘或静默占用数据库。
 - **数据库**：始终把新附件保存在 PostgreSQL，即使已经配置 Blob。未配置 Blob 且没有保存过存储设置时默认使用数据库。
 - **S3 兼容**：使用独立 S3 驱动，配置 Endpoint、Region、Bucket、Access Key ID、Secret Access Key，必要时开启 Path Style。服务端必须能访问该 Endpoint。切换默认选项不会自动迁移历史附件；保留原存储凭据以读取旧文件。
+
+### 多个域名共用附件
+
+把两个域名绑定到同一个 Makers 项目和环境，确保两边的 HTTPS 都已生效，且 `/objects/*` 均由该项目的 Node 云函数处理。部署此版本后，新增域名无需修改环境变量。可分别登录两个域名，从其中一个上传小图，在另一个查看原图和缩略图。
+
+Go 服务从每次请求的 `eo-pages-host` 识别当前域名。访问自定义域名上的 Blob 前，服务会先用随机值验证 Node 函数能否返回同一数据库绑定密钥生成的签名。没有该请求头时，只接受内置域名或与 `MEMOS_INSTANCE_URL` 匹配的 HTTPS 域名。
+
+如果原图和缩略图都返回 503，检查云函数日志、域名绑定、`eo-pages-host` 和 `/objects/*` 路由。确认该路径没有被重定向、缓存或访问保护页拦截。普通 `/healthz` 成功只说明数据库可用。同一实例内，附件读写临时失败且没有未提交的数据更改时可保留上传会话。冷启动或切换实例后仍可能需要重新上传。
+
+需要验证线上 Blob 时，在受信终端安全注入当前环境的 `MY_PG_SECRET_KEY`，将 `EO_BLOB_TEST_URL` 设为要验证的站点 HTTPS 地址，分别对每个域名运行 `node scripts/check-makers-blob.mjs`。脚本会触发一次固定小对象的写入和读取，最后一项应返回 204。
 
 ## 持久化和兼容性
 

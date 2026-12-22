@@ -16,8 +16,16 @@ import (
 
 // LocalBlobStorage replaces the filesystem in a serverless deployment.
 type LocalBlobStorage interface {
-	LocalBlobEnabled() bool
+	LocalBlobEnabled(context.Context) bool
 	SaveLocalBlob(context.Context, io.Reader) (string, error)
+}
+
+// LocalBlobStorage returns the filesystem replacement available to this request.
+func (s *Store) LocalBlobStorage(ctx context.Context) LocalBlobStorage {
+	if blob, ok := s.driver.(LocalBlobStorage); ok && blob.LocalBlobEnabled(ctx) {
+		return blob
+	}
+	return nil
 }
 
 type Attachment struct {

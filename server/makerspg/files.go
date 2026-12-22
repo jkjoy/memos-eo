@@ -11,16 +11,25 @@ import (
 
 const objectPrefix = "makers-blob:"
 
+var errBlobOrigin = errors.New("Makers Blob requires a valid EdgeOne site domain")
+
 type files struct {
 	store.Driver
 	objects *blobStore
 }
 
-func (d files) LocalBlobEnabled() bool { return d.objects != nil }
+// A health check can warm the instance before any request from the site.
+func (d files) LocalBlobEnabled(ctx context.Context) bool {
+	if d.objects == nil || d.objects.signingKey == nil {
+		return d.objects != nil
+	}
+	origin, _ := ctx.Value(blobOriginKey{}).(blobOrigin)
+	return origin.host != ""
+}
 
 func (d files) SaveLocalBlob(ctx context.Context, content io.Reader) (string, error) {
-	if !d.LocalBlobEnabled() {
-		return "", errors.New("Makers Blob is not configured")
+	if !d.LocalBlobEnabled(ctx) {
+		return "", errBlobOrigin
 	}
 	data, err := io.ReadAll(io.LimitReader(content, maxBlobBytes+1))
 	if err != nil {
@@ -30,7 +39,7 @@ func (d files) SaveLocalBlob(ctx context.Context, content io.Reader) (string, er
 	if err := d.objects.put(ctx, key, data); err != nil {
 		return "", err
 	}
-	return objectPrefix+key, nil
+	return objectPrefix + key, nil
 }
 
 func (d files) ListAttachments(ctx context.Context, f *store.FindAttachment) ([]*store.Attachment, error) {
@@ -45,8 +54,8 @@ func (d files) ListAttachments(ctx context.Context, f *store.FindAttachment) ([]
 		}
 		a.Reference = ""
 		if f.GetBlob {
-			if d.objects == nil {
-				return nil, errors.New("Makers Blob is not configured")
+			if !d.LocalBlobEnabled(ctx) {
+				return nil, errBlobOrigin
 			}
 			a.Blob, err = d.objects.get(ctx, key)
 			if err != nil {

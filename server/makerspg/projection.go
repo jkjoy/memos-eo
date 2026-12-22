@@ -133,6 +133,12 @@ func (p *projection) apply(ctx context.Context, remote page) error {
 	return nil
 }
 
+func (p *projection) dirty(ctx context.Context) (bool, error) {
+	var dirty bool
+	err := p.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM eo_dirty)").Scan(&dirty)
+	return dirty, err
+}
+
 func (p *projection) changes(ctx context.Context, tx *sql.Tx) ([]record, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT kind,rid FROM eo_dirty ORDER BY kind,rid`)
 	if err != nil {

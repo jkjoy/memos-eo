@@ -48,7 +48,7 @@ export async function handleIntegrated({ request, env, params }, getStore) {
   const signature = request.headers.get("x-memos-signature") ?? "";
   if (!/^[a-f0-9]{64}$/.test(key) || !/^[a-f0-9]{32}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(signature) ||
       !/^\d{10}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 90) return reply(401);
-  const host = (request.headers.get("eo-pages-host") || new URL(request.url).hostname).toLowerCase();
+  const host = (request.headers.get("eo-pages-host") || new URL(request.url).hostname).toLowerCase().replace(/:443$/, "");
   const signingKey = createHmac("sha256", secret).update("memos-eo/blob/v1").digest();
   const sign = verb => createHmac("sha256", signingKey).update([verb, host, key, timestamp, nonce].join("\n")).digest();
   if (!timingSafeEqual(sign(request.method), Buffer.from(signature, "hex"))) return reply(401);
