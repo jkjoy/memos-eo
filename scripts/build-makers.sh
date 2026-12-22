@@ -23,3 +23,12 @@ node scripts/package-makers.mjs
 mv go.mod build/makers/root.go.mod
 mv cloud-functions build/makers/source-cloud-functions
 mv build/makers/cloud-functions cloud-functions
+
+# The CLI runs its own go build after this shell exits. Warm its Linux build
+# cache with bounded concurrency so the large SDKs do not compile all at once.
+# Build the library only; the CLI adds middleware and links the executable.
+(
+  cd cloud-functions
+  export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+  GOMAXPROCS=2 GOMEMLIMIT=1700MiB go build -p 2 github.com/usememos/memos/server
+)
