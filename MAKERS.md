@@ -5,7 +5,7 @@
 ## 首次部署
 
 1. 在 Makers 同一工作空间创建或选择 Go 云函数项目和一个**独立空 PostgreSQL 库**，在数据库「项目绑定」中选择该项目，使用默认前缀 `MY_PG`。绑定后重新部署才生效。预览和生产不要共用数据库。不要把私钥发给他人或放进前端、Git、Vite 环境变量。
-2. 推荐使用本地打包好的 `build/makers` 作为独立项目根目录（静态目录 `public`，含 `cloud-functions`、`db/migrations` 和 `edgeone.json`；不是只上传 public）。使用支持 Go 1.27.4 或可下载该工具链的构建环境。源码仓库根目录也有配置，但要求构建器能访问父模块 `replace ..`。只部署项目文件，不要上传 `.eo-test`、个人环境文件或本地二进制。
+2. Git 仓库部署时选择仓库根目录，使用 `edgeone.json` 中的安装和构建命令，静态目录为 `server/frontend/dist`。如果控制台覆盖了构建命令，请改为 `sh scripts/build-makers.sh`。本地直传时使用打包好的 `build/makers` 作为独立项目根目录（静态目录 `public`，含 `cloud-functions`、`db/migrations` 和 `edgeone.json`）。两种方式都需要 Go 1.27.4 或可下载该工具链的构建环境。不要上传 `.eo-test`、个人环境文件或本地二进制。
 3. 直传项目请先在目标数据库的 SQL 编辑器以所有者身份执行一次整个 [0001_memos.sql](db/migrations/0001_memos.sql)。不要对浏览器角色开放表和函数。仅仓库构建使用 `integrations.postgres.migrations`；CLI 直传只上传 `.edgeone`，保留该配置会报 `Migration directory not found: db/migrations`。
 4. 在 `build/makers` 目录确认关联项目。PowerShell 先设置 `$env:GOFLAGS='-ldflags=-s'` 缩小函数包，再执行 `edgeone makers deploy -e production --skip-ai-gateway-sync --json`。新项目首次必须部署生产版，之后才支持 `-e preview`。**在访问保护下完成首次注册**，第一个用户会成为管理员。检查注册策略与公开访问权限后再开放。验证首页、深链、`GET /healthz`、登录、附件、笔记和重复刷新。CLI 拉取的 `.env` 含密钥，勿分享或提交。
 5. 不要全局重写到首页。仅缓存静态资源，API、RPC、附件、会话和健康检查都应绕过 CDN 缓存。建议在网关按客户端 IP 限流。
@@ -46,7 +46,9 @@ Go 服务从每次请求的 `eo-pages-host` 识别当前域名。访问自定义
 
 ## 构建与本地验证
 
-Node 24、pnpm 11.0.1、Go 1.27.4。从项目根目录开始：
+仓库构建脚本 [build-makers.sh](scripts/build-makers.sh) 只在 Makers 的临时检出目录中运行。它会在前端编译后把根 `go.mod` 和原始 `cloud-functions` 移入构建目录，让 CLI 单独编译打包好的云函数，避免把 pnpm 目录链接和 `server/` 源码当作运行时资源复制。不要在本地工作区手动设置 `EO_PAGES_CI` 运行此脚本。
+
+本地使用 Node 24、pnpm 11.0.1、Go 1.27.4。从项目根目录开始：
 
 ```sh
 cd web
