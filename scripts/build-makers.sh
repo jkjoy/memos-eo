@@ -24,11 +24,11 @@ mv go.mod build/makers/root.go.mod
 mv cloud-functions build/makers/source-cloud-functions
 mv build/makers/cloud-functions cloud-functions
 
-# The CLI runs its own go build after this shell exits. Warm its Linux build
-# cache with bounded concurrency so the large SDKs do not compile all at once.
-# Build the library only; the CLI adds middleware and links the executable.
-(
-  cd cloud-functions
-  export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
-  GOMAXPROCS=2 GOMEMLIMIT=1700MiB go build -p 2 github.com/usememos/memos/server
-)
+# Makers invokes Go in a separate process after this script exits. Set the
+# defaults only in the builder's disposable home, never a developer's Go env.
+case "$(pwd -P):${HOME:-}" in
+  /dev/shm/repo/*:/dev/shm/home|/dev/shm/repo/*:/tmp/home)
+    echo "Limiting Go compiler parallelism for the Makers build"
+    GOTOOLCHAIN=local go env -w 'GOFLAGS=-p=1 -ldflags=-s "-gcflags=github.com/anthropics/anthropic-sdk-go/v2=-c=1 -l -dwarf=false" "-gcflags=github.com/openai/openai-go/v3=-c=1 -l -dwarf=false"'
+    ;;
+esac
