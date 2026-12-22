@@ -46,7 +46,7 @@ Go 服务从每次请求的 `eo-pages-host` 识别当前域名。访问自定义
 
 ## 构建与本地验证
 
-仓库构建脚本 [build-makers.sh](scripts/build-makers.sh) 只在 Makers 的临时检出目录中运行。它会在前端编译后把根 `go.mod` 和原始 `cloud-functions` 移入构建目录，让 CLI 单独编译打包好的云函数，避免把 pnpm 目录链接和 `server/` 源码当作运行时资源复制。不要在本地工作区手动设置 `EO_PAGES_CI` 运行此脚本。
+仓库构建脚本 [build-makers.sh](scripts/build-makers.sh) 仅用于 Makers 的临时检出目录（`/dev/shm/repo/` 下）或一次性导出的无 Git 源码副本。它会在前端编译后把根 `go.mod` 和原始 `cloud-functions` 移入构建目录，让 CLI 单独编译打包好的云函数，避免把 pnpm 目录链接和 `server/` 源码当作运行时资源复制。构建命令可能收不到 `EO_PAGES_CI`，脚本会直接检查目录并拒绝在上述临时路径之外的 Git 工作区运行。请保留原始源码，在本地按下方步骤打包。
 
 本地使用 Node 24、pnpm 11.0.1、Go 1.27.4。从项目根目录开始：
 

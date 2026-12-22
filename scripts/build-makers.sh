@@ -1,13 +1,16 @@
 #!/bin/sh
 set -eu
 
-# Only rearrange a disposable Makers checkout. For local builds use the
-# standalone project under build/makers, as described in MAKERS.md.
-case "${EO_PAGES_CI:-}" in
-  1|true) ;;
+# The CLI filters the build command's environment, including EO_PAGES_CI.
+# Allow Makers' temporary checkout and exported source archives, but leave
+# ordinary Git working trees (including linked worktrees) alone.
+case "$(pwd -P)" in
+  /dev/shm/repo/*) ;;
   *)
-    echo "For local builds, use build/makers/ as described in MAKERS.md." >&2
-    exit 1
+    if [ -e .git ] || git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      echo "For local builds, use build/makers/ as described in MAKERS.md." >&2
+      exit 1
+    fi
     ;;
 esac
 
