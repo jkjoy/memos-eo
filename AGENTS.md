@@ -173,20 +173,14 @@ Black-box service tests live in `server/api/test/`, unit tests next to the code.
 - For docs-only changes, `git diff --check` is sufficient unless the docs include runnable examples that should be tested.
 - If a required check cannot run locally, report the reason and the exact command that remains.
 
-## CI Reference
+## Build and verification reference
 
-- Releases are cut by pushing a `YY.MM.N[-rc.K]` tag. To cut, promote, or check a release, follow
-  `.agents/skills/release/SKILL.md`.
+- Makers repository builds use `edgeone.json` and `scripts/build-makers.sh`, not GitHub Actions.
+  Use `MAKERS.md` for local packaging, the separate `cloud-functions` Go module and Blob tests.
 - Development builds use the HEAD committer date in UTC as `YY.MM.D-dev.<sha7>`; release builds inject the CalVer tag.
 - `go build` embeds Git metadata automatically; `go run` needs `-buildvcs=true`. Builds without Git metadata must inject
   `github.com/usememos/memos/internal/version.Version` through `-ldflags`.
-- Docker excludes `.git`; pass `--build-arg VERSION="$(bash scripts/release_version.sh development-version)"` and
-  `--build-arg COMMIT="$(git rev-parse HEAD)"` when building locally (build frontend assets first).
-
-- Workflows install toolchains through `.github/actions/setup-go` (Go version from `go.mod`) and `.github/actions/setup-web`
-  (pnpm from `web/package.json`, Node 24, `pnpm install`); change versions there, not per workflow.
-- Backend CI: Go 1.27.4, `go mod tidy`, `go fix -diff ./...`, golangci-lint v2.14.0 (including goimports), test groups
+- Backend checks: Go 1.27.4, `go mod tidy`, `go fix -diff ./...`, golangci-lint v2.14.0 (including goimports), test groups
   `store`, `server`, `internal`, `other` (`cmd`, `core`, `markdown`, `filter`, `provider`, `proto`).
-- Frontend CI: Node 24, pnpm 11.0.1, `pnpm lint`, `pnpm test`, `pnpm build`, and `pnpm test:offline` on Playwright Chromium.
-- Proto CI: `buf lint` and `buf format` check.
-- Docker: `scripts/Dockerfile`, Alpine 3.21 runtime, non-root user, port 5230, multi-arch amd64/arm64/arm/v7.
+- Frontend checks: Node 24, pnpm 11.0.1, `pnpm lint`, `pnpm test`, `pnpm build`, and `pnpm test:offline` on Playwright Chromium.
+- Proto checks: `buf lint` and `buf format`.

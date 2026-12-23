@@ -15,7 +15,7 @@ var Version string
 var Commit = "unknown"
 
 // buildVersion matches release tags YY.MM.N[-rc.K] and development builds
-// YY.MM.D-dev.<sha7>; scripts/release_version.sh accepts the same release tags.
+// YY.MM.D-dev.<sha7>.
 var buildVersion = regexp.MustCompile(`^[1-9][0-9]\.(0[1-9]|1[0-2])\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*|-dev\.[0-9a-f]{7})?$`)
 
 func init() {
@@ -26,7 +26,7 @@ func init() {
 
 // resolveBuild fills the version and commit from Go build settings. Without an
 // injected version it derives YY.MM.D-dev.<sha7> from the commit time in UTC and
-// the commit revision, matching scripts/release_version.sh development-version.
+// the commit revision.
 func resolveBuild(version, commit string, settings []debug.BuildSetting) (string, string) {
 	var date, revision string
 	for _, setting := range settings {

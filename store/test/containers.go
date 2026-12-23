@@ -359,19 +359,6 @@ func StartMemosContainer(ctx context.Context, cfg MemosContainerConfig) (testcon
 		User:         fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 	}
 
-	// Use local image if specified
-	if cfg.Version == "local" {
-		if os.Getenv("MEMOS_TEST_IMAGE_BUILT") == "1" {
-			req.Image = "memos-test:local"
-		} else {
-			req.Image = ""
-			req.FromDockerfile = testcontainers.FromDockerfile{
-				Context:    "../../",
-				Dockerfile: "scripts/Dockerfile",
-			}
-		}
-	}
-
 	genericReq := testcontainers.GenericContainerRequest{
 		ContainerRequest: req,
 		Started:          true,

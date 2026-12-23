@@ -234,8 +234,7 @@ so this also adds MariaDB to the release prerequisite. This is an intended chang
 | `store/test/user_identity_test.go` | Assert typed conflict errors as well as transaction rollback |
 | `store/test/memo_filter_test.go` | Fill any gaps in boolean/null behavior coverage |
 | `store/test/memo_payload_refresh_test.go` | Extend only if needed to detect JSON type regressions |
-| `.github/workflows/backend-tests.yml` | Update target comments and migration path coverage |
-| `.github/workflows/upgrade-smoke.yml` | Add the MariaDB target and relevant trigger paths |
+| Upstream backend and upgrade smoke tests | Cover the MariaDB target and migration paths |
 | `store/test/README.md`, `AGENTS.md` | Document commands, tested scope, and the shared-SQL preference |
 | `store/migration/README.md`, `docs/design/memo-attachment-filters.md` | Document the simpler index migration contract |
 

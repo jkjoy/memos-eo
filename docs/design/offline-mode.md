@@ -541,8 +541,7 @@ image, an audio file and a file redirected to external storage are not stored.
 
 ### Needs a go-ahead
 
-Both were approved on 2026-11-29 and are in: the dependency, and the `Offline` job in
-`.github/workflows/frontend-tests.yml`.
+Both were approved upstream on 2026-11-29. In this fork, run `pnpm test:offline` from `web/`.
 
 - **A development dependency:** `fake-indexeddb`, for unit tests.
 - **A new browser suite and CI job.** The existing Playwright suite runs test pages on a Vite server with no backend. Offline
